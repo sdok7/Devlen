@@ -1,0 +1,7 @@
+Termux terminal-emulator and terminal-view
+Version: v0.118.0
+Source: https://github.com/termux/termux-app
+License: Apache License 2.0
+
+These libraries are distributed under the Apache License 2.0. See
+Apache-2.0.txt in this directory for the license text.
