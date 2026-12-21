@@ -14,6 +14,17 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require stable tags to point to main
+        if: ${{ !contains(github.ref_name, '-dev') }}
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::Stable version tags must point to a commit on main."
+            exit 1
+          fi
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -41,3 +52,5 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           files: devlen-${{ github.ref_name }}.apk
+          prerelease: ${{ contains(github.ref_name, '-dev') }}
+          make_latest: ${{ !contains(github.ref_name, '-dev') }}
