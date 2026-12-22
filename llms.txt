@@ -1,0 +1,6 @@
+# Devlen
+
+> A Debian-based CLI app for AI agents on Android.
+
+- [GitHub repo](https://github.com/SDOK7/Devlen)
+- [Latest release](https://github.com/SDOK7/Devlen/releases/latest)
