@@ -3,7 +3,6 @@ package dev.devlen
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.DocumentsContract
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,7 +18,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import dev.devlen.DevlenTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,27 +86,23 @@ internal fun ProjectFilesPane(project: Project, modifier: Modifier = Modifier) {
         }
         TextButton(onClick = {
             try {
-                val rootUri = DocumentsContract.buildDocumentUri(
+                val projectUri = DocumentsContract.buildDocumentUri(
                     "${context.packageName}.documents",
-                    project.directory.canonicalPath,
+                    project.directory.canonicalFile.absolutePath,
                 )
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                    .putExtra(DocumentsContract.EXTRA_INITIAL_URI, rootUri)
+                val intent = Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(projectUri, DocumentsContract.Document.MIME_TYPE_DIR)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                     .addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
-                intent.clipData = android.content.ClipData.newUri(
-                    context.contentResolver,
-                    project.name,
-                    rootUri,
-                )
                 context.startActivity(intent)
             } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, "No Files app is available.", Toast.LENGTH_SHORT).show()
+                error = "No file manager can open this project folder. It is still available here."
             } catch (failure: IOException) {
                 error = failure.message ?: "Could not open this project in Files."
             } catch (failure: SecurityException) {
-                error = failure.message ?: "Could not open this project in Files."
+                error = failure.message
+                    ?: "The file manager could not access this folder. It is still available here."
             }
         }) { Text("Open in Files") }
         error?.let {

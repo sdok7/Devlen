@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -35,15 +33,22 @@ import androidx.work.WorkManager
 import dev.devlen.bootstrap.BootstrapConfig
 import dev.devlen.bootstrap.DebianInstallWorker
 import dev.devlen.bootstrap.InstalledEnvironment
+import dev.devlen.DevlenButton as Button
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(14, 14, 17)
+        window.navigationBarColor = android.graphics.Color.rgb(14, 14, 17)
+        window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and
+            (android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            DevlenTheme {
                 DevlenApp()
             }
         }
