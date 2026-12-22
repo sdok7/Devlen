@@ -91,20 +91,17 @@ internal fun ProjectFilesPane(project: Project, modifier: Modifier = Modifier) {
                     "${context.packageName}.documents",
                     project.directory.canonicalPath,
                 )
-                context.startActivity(
-                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                        .putExtra(DocumentsContract.EXTRA_INITIAL_URI, rootUri)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                        .addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
-                        .setClipData(
-                            android.content.ClipData.newUri(
-                                context.contentResolver,
-                                project.name,
-                                rootUri,
-                            ),
-                        ),
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                    .putExtra(DocumentsContract.EXTRA_INITIAL_URI, rootUri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    .addFlags(Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+                intent.clipData = android.content.ClipData.newUri(
+                    context.contentResolver,
+                    project.name,
+                    rootUri,
                 )
+                context.startActivity(intent)
             } catch (_: ActivityNotFoundException) {
                 Toast.makeText(context, "No Files app is available.", Toast.LENGTH_SHORT).show()
             } catch (failure: IOException) {
