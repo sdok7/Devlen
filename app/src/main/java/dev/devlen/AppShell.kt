@@ -452,12 +452,20 @@ internal fun ProjectWorkspace(project: Project, onHome: () -> Unit) {
                     when (codeTab) {
                         CodeTab.AGENT -> CopilotAgentPane(project.directory)
                         CodeTab.TERMINAL -> TerminalPane(project.directory)
-                        CodeTab.FILES -> ComingSoonScreen("Files")
+                        CodeTab.FILES -> ProjectFilesPane(project, Modifier.weight(1f))
                         CodeTab.CHANGES -> ComingSoonScreen("Changes")
-                        CodeTab.PREVIEW -> ComingSoonScreen("Preview")
+                        CodeTab.PREVIEW -> ProjectWebPreviewPane(
+                            project,
+                            local = true,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
-                ProjectSection.DEPLOY -> ComingSoonScreen("Deploy")
+                ProjectSection.DEPLOY -> ProjectWebPreviewPane(
+                    project,
+                    local = false,
+                    modifier = Modifier.weight(1f),
+                )
                 ProjectSection.GITHUB -> GitHubScreen(
                     onHome = { projectSection = ProjectSection.CODE },
                     homeLabel = "Project",
