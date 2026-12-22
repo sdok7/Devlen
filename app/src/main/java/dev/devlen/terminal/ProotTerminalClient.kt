@@ -73,6 +73,16 @@ internal class ProotTerminalClient(
             "TERM=xterm-256color",
             "LANG=C.UTF-8",
         )
+        if (mode != TerminalSessionMode.TERMINAL) {
+            args += listOf(
+                "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt",
+                "SSL_CERT_DIR=/etc/ssl/certs",
+                "OPENSSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt",
+                "CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt",
+                "REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt",
+                "NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt",
+            )
+        }
         when (mode) {
             TerminalSessionMode.TERMINAL -> args += listOf("/bin/bash", "--login")
             TerminalSessionMode.COPILOT_LOGIN -> args += listOf(

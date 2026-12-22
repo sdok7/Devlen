@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
+import dev.devlen.bootstrap.InstalledEnvironment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 private data class TerminalConnectionState(
     val service: TerminalService? = null,
@@ -44,40 +49,77 @@ internal fun TerminalPane(
     val projectPath = remember(projectDirectory) { projectDirectory.canonicalPath }
     var connection by remember(projectPath, mode) { mutableStateOf(TerminalConnectionState()) }
     var retryToken by remember(projectPath, mode) { mutableStateOf(0) }
+    var networkReady by remember(projectPath, mode) {
+        mutableStateOf(mode == TerminalSessionMode.TERMINAL)
+    }
+    var preflightChecking by remember(projectPath, mode) {
+        mutableStateOf(mode != TerminalSessionMode.TERMINAL)
+    }
+    var preflightError by remember(projectPath, mode) { mutableStateOf<String?>(null) }
 
-    DisposableEffect(context, projectPath, mode, retryToken) {
-        val intent = Intent(context, TerminalService::class.java)
-            .putExtra(TerminalService.EXTRA_PROJECT_PATH, projectPath)
-            .putExtra(TerminalService.EXTRA_SESSION_MODE, mode.name)
-        var bound = false
-        val serviceConnection = object : ServiceConnection {
-            override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-                val service = (binder as TerminalService.LocalBinder).getService()
+    LaunchedEffect(context, projectPath, mode, retryToken) {
+        if (mode == TerminalSessionMode.TERMINAL) {
+            networkReady = true
+            preflightChecking = false
+            return@LaunchedEffect
+        }
+        networkReady = false
+        preflightError = null
+        preflightChecking = true
+        try {
+            withContext(Dispatchers.IO) {
+                val environment = InstalledEnvironment.find(context)
+                    ?: throw IOException("Debian is not installed.")
+                CopilotNetworkPreflight.prepare(context, environment)
+            }
+            networkReady = true
+        } catch (failure: IOException) {
+            preflightError = failure.message ?: "The Debian network check failed. Tap Retry."
+        } catch (failure: SecurityException) {
+            preflightError = failure.message
+                ?: "Android could not check the network. Check permissions and tap Retry."
+        } finally {
+            preflightChecking = false
+        }
+    }
+
+    if (networkReady) {
+        DisposableEffect(context, projectPath, mode, retryToken) {
+            val intent = Intent(context, TerminalService::class.java)
+                .putExtra(TerminalService.EXTRA_PROJECT_PATH, projectPath)
+                .putExtra(TerminalService.EXTRA_SESSION_MODE, mode.name)
+            var bound = false
+            val serviceConnection = object : ServiceConnection {
+                override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+                    val service = (binder as TerminalService.LocalBinder).getService()
+                    connection = TerminalConnectionState(
+                        service = service,
+                        session = service.currentSession(mode),
+                        client = service.currentClient(mode),
+                        error = service.currentError(mode),
+                    )
+                }
+
+                override fun onServiceDisconnected(name: ComponentName) {
+                    connection = TerminalConnectionState(error = "Terminal service disconnected.")
+                }
+            }
+
+            try {
+                context.startForegroundService(intent)
+                bound = context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
+                if (!bound) {
+                    connection = TerminalConnectionState(error = "Could not connect to terminal.")
+                }
+            } catch (error: Exception) {
                 connection = TerminalConnectionState(
-                    service = service,
-                    session = service.currentSession(mode),
-                    client = service.currentClient(mode),
-                    error = service.currentError(mode),
+                    error = error.message ?: "Could not start terminal service.",
                 )
             }
 
-            override fun onServiceDisconnected(name: ComponentName) {
-                connection = TerminalConnectionState(error = "Terminal service disconnected.")
+            onDispose {
+                if (bound) context.unbindService(serviceConnection)
             }
-        }
-
-        try {
-            context.startForegroundService(intent)
-            bound = context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
-            if (!bound) connection = TerminalConnectionState(error = "Could not connect to terminal.")
-        } catch (error: Exception) {
-            connection = TerminalConnectionState(
-                error = error.message ?: "Could not start terminal service.",
-            )
-        }
-
-        onDispose {
-            if (bound) context.unbindService(serviceConnection)
         }
     }
 
@@ -116,13 +158,20 @@ internal fun TerminalPane(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    connection.error ?: "Starting terminal…",
+                    when {
+                        preflightChecking -> "Checking Debian DNS and GitHub TLS…"
+                        preflightError != null -> preflightError.orEmpty()
+                        else -> connection.error ?: "Starting terminal…"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                 )
-                if (connection.error != null) {
+                if (preflightError != null || connection.error != null) {
                     Button(
                         onClick = {
                             connection = TerminalConnectionState()
+                            networkReady = mode == TerminalSessionMode.TERMINAL
+                            preflightError = null
+                            preflightChecking = mode != TerminalSessionMode.TERMINAL
                             retryToken++
                         },
                     ) {
