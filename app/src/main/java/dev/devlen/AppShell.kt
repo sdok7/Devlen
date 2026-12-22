@@ -77,7 +77,7 @@ internal fun HomeScreen(
     when (route) {
         HomeRoute.HOME -> HomeMenu(onNavigate)
         HomeRoute.PROJECTS -> ProjectsScreen(onNavigate, onOpenProject)
-        HomeRoute.GITHUB -> GitHubScreen { onNavigate(HomeRoute.HOME) }
+        HomeRoute.GITHUB -> GitHubScreen(onHome = { onNavigate(HomeRoute.HOME) })
         HomeRoute.AGENTS -> AgentsProjectsScreen(onNavigate, onOpenProject)
     }
 }
