@@ -14,6 +14,17 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require stable tags to point to main
+        if: ${{ !contains(github.ref_name, '-dev') }}
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::Stable version tags must point to a commit on main."
+            exit 1
+          fi
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -24,8 +35,28 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Require signing secrets and prepare keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" ]]; then
+            echo "::error::KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets are required."
+            exit 1
+          fi
+          keystore_path="$RUNNER_TEMP/devlen-release.jks"
+          partial_path="$keystore_path.partial"
+          trap 'rm -f "$partial_path"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$partial_path"
+          chmod 600 "$partial_path"
+          mv "$partial_path" "$keystore_path"
+          printf 'DEVLEN_KEYSTORE_PATH=%s\n' "$keystore_path" >> "$GITHUB_ENV"
+
       - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
+        env:
+          DEVLEN_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon -PversionCode="$GITHUB_RUN_NUMBER" assembleDebug
 
       - name: Prepare release APK
         run: cp app/build/outputs/apk/debug/app-debug.apk "devlen-${GITHUB_REF_NAME}.apk"
@@ -34,10 +65,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: devlen-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: devlen-${{ github.ref_name }}.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           files: devlen-${{ github.ref_name }}.apk
+          prerelease: ${{ contains(github.ref_name, '-dev') }}
+          make_latest: ${{ !contains(github.ref_name, '-dev') }}
+
+      - name: Remove signing keystore
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/devlen-release.jks" "$RUNNER_TEMP/devlen-release.jks.partial"
