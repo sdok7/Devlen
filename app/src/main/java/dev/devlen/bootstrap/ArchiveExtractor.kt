@@ -1,5 +1,6 @@
 package dev.devlen.bootstrap
 
+import android.util.Log
 import org.apache.commons.compress.archivers.ar.ArArchiveEntry
 import org.apache.commons.compress.archivers.ar.ArArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
@@ -14,17 +15,27 @@ import java.nio.file.Paths
 import java.nio.file.attribute.PosixFilePermission
 
 internal object ArchiveExtractor {
+    private data class PendingHardLink(
+        val path: Path,
+        val targetName: String,
+        val entryName: String,
+    )
+
     fun extractRootfs(archive: File, destination: File, architecture: String) {
         val archiveRoot = "debian-bookworm-$architecture"
         XZCompressorInputStream(archive.inputStream()).use { compressed ->
             TarArchiveInputStream(compressed).use { tar ->
                 extractTar(tar, destination.toPath()) { entry ->
-                    val name = cleanName(entry.name)
+                    val name = normalizeEntryName(entry.name)
+                    if (name.isEmpty() || name == ".") return@extractTar null
                     when {
                         name == archiveRoot -> null
                         name.startsWith("$archiveRoot/") ->
                             name.removePrefix("$archiveRoot/")
-                        else -> throw IOException("Unexpected path in Debian archive: ${entry.name}")
+                        else -> rejectEntry(
+                            entry.name,
+                            "path is outside the expected root '$archiveRoot'",
+                        )
                     }
                 }
             }
@@ -45,14 +56,17 @@ internal object ArchiveExtractor {
             XZCompressorInputStream(ar).use { compressed ->
                 TarArchiveInputStream(compressed).use { tar ->
                     extractTar(tar, destination.toPath()) { tarEntry ->
-                        val name = cleanName(tarEntry.name)
+                        val name = normalizeEntryName(tarEntry.name)
                         val prefix = "data/data/com.termux/files/usr/"
                         when {
-                            name == "." || name.isEmpty() -> null
-                            name == prefix.removeSuffix("/") -> null
+                            name.isEmpty() || name == "." -> null
+                            tarEntry.isDirectory && name in PACKAGE_PARENT_PATHS -> null
+                            tarEntry.isDirectory && name == prefix.removeSuffix("/") -> null
                             name.startsWith(prefix) -> name.removePrefix(prefix)
-                            name in PACKAGE_PARENT_PATHS -> null
-                            else -> throw IOException("Unexpected path in PRoot package: ${tarEntry.name}")
+                            else -> rejectEntry(
+                                tarEntry.name,
+                                "path is outside the expected PRoot package prefix",
+                            )
                         }
                     }
                 }
@@ -66,14 +80,18 @@ internal object ArchiveExtractor {
         mapPath: (TarArchiveEntry) -> String?,
     ) {
         Files.createDirectories(destination)
-        val pendingHardLinks = mutableListOf<Pair<Path, String>>()
+        val pendingHardLinks = mutableListOf<PendingHardLink>()
         val pendingSymbolicLinks = mutableListOf<Pair<Path, String>>()
         val directories = mutableMapOf<Path, Int>()
 
         while (true) {
             val entry = tar.nextTarEntry ?: break
             val relative = mapPath(entry) ?: continue
-            val output = resolveInside(destination, relative)
+            val output = try {
+                resolveInside(destination, relative)
+            } catch (error: IOException) {
+                rejectEntry(entry.name, error.message ?: "path is not safe")
+            }
             when {
                 entry.isDirectory -> {
                     Files.createDirectories(output)
@@ -82,7 +100,7 @@ internal object ArchiveExtractor {
                 entry.isSymbolicLink ->
                     pendingSymbolicLinks += output to entry.linkName
                 entry.isLink ->
-                    pendingHardLinks += output to entry.linkName
+                    pendingHardLinks += PendingHardLink(output, entry.linkName, entry.name)
                 entry.isFile -> {
                     Files.createDirectories(output.parent)
                     Files.newOutputStream(output).use { outputStream ->
@@ -94,14 +112,21 @@ internal object ArchiveExtractor {
             }
         }
 
-        pendingHardLinks.forEach { (output, targetName) ->
-            val target = resolveInside(destination, mapPathForLink(targetName))
-            Files.createDirectories(output.parent)
-            if (!Files.exists(target)) {
-                throw IOException("Missing hard-link target in archive: $targetName")
+        pendingHardLinks.forEach { hardLink ->
+            val target = try {
+                resolveInside(destination, mapPathForLink(hardLink.targetName))
+            } catch (error: IOException) {
+                rejectEntry(hardLink.entryName, error.message ?: "hard-link target is not safe")
             }
-            Files.deleteIfExists(output)
-            Files.createLink(output, target)
+            Files.createDirectories(hardLink.path.parent)
+            if (!Files.exists(target)) {
+                rejectEntry(
+                    hardLink.entryName,
+                    "hard-link target does not exist: ${hardLink.targetName}",
+                )
+            }
+            Files.deleteIfExists(hardLink.path)
+            Files.createLink(hardLink.path, target)
         }
 
         pendingSymbolicLinks.forEach { (output, targetName) ->
@@ -116,7 +141,7 @@ internal object ArchiveExtractor {
     }
 
     private fun mapPathForLink(name: String): String {
-        val cleaned = cleanName(name)
+        val cleaned = normalizeEntryName(name)
         val prefix = "debian-bookworm-"
         if (cleaned.startsWith(prefix)) {
             val firstSlash = cleaned.indexOf('/')
@@ -127,10 +152,15 @@ internal object ArchiveExtractor {
         return cleaned.removePrefix(packagePrefix)
     }
 
-    private fun cleanName(name: String): String {
+    private fun normalizeEntryName(name: String): String {
         var cleaned = name
         while (cleaned.startsWith("./")) cleaned = cleaned.removePrefix("./")
-        return cleaned
+        return cleaned.trimEnd('/')
+    }
+
+    private fun rejectEntry(name: String, reason: String): Nothing {
+        Log.e(TAG, "Rejected archive entry '$name': $reason")
+        throw IOException("Rejected archive entry '$name': $reason")
     }
 
     private fun copyEntry(input: InputStream, output: java.io.OutputStream, size: Long) {
@@ -179,4 +209,6 @@ internal object ArchiveExtractor {
         "data/data/com.termux",
         "data/data/com.termux/files",
     )
+
+    private const val TAG = "ArchiveExtractor"
 }
