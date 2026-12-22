@@ -1,7 +1,7 @@
 package dev.devlen
 
 import org.eclipse.jgit.api.Git
-import org.eclipse.jgit.api.GitAPIException
+import org.eclipse.jgit.api.errors.GitAPIException
 import org.eclipse.jgit.diff.DiffFormatter
 import org.eclipse.jgit.diff.RawTextComparator
 import org.eclipse.jgit.lib.PersonIdent
@@ -193,7 +193,7 @@ internal object GitRepository {
                     it.clean()
                         .setForce(true)
                         .setCleanDirectories(true)
-                        .addPath(safePath)
+                        .setPaths(setOf(safePath))
                         .call()
                 } else {
                     it.reset()
