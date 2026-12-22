@@ -56,6 +56,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.runtime:runtime-livedata")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.webkit:webkit:1.18.0")
     implementation("com.github.termux.termux-app:terminal-emulator:v0.118.0")
     implementation("com.github.termux.termux-app:terminal-view:v0.118.0")
     implementation("org.apache.commons:commons-compress:1.27.1")

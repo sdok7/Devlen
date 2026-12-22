@@ -29,9 +29,14 @@ internal class TerminalService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            stopSession()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            val requestedPath = intent.getStringExtra(EXTRA_PROJECT_PATH)
+            if (sessionProjectPath == null || requestedPath == null ||
+                requestedPath == sessionProjectPath
+            ) {
+                stopSession()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
 
@@ -80,12 +85,8 @@ internal class TerminalService : Service() {
     }
 
     private fun validateProjectDirectory(requestedPath: String): File {
-        val projectsRoot = File(filesDir, ProjectStorage.PROJECTS_DIRECTORY).canonicalFile
         val projectDirectory = File(requestedPath).canonicalFile
-        if (!projectDirectory.toPath().startsWith(projectsRoot.toPath()) ||
-            projectDirectory.parentFile != projectsRoot ||
-            !projectDirectory.isDirectory
-        ) {
+        if (!ProjectStorage.isManagedProject(this, projectDirectory)) {
             throw IllegalArgumentException("The selected project folder is invalid.")
         }
         return projectDirectory
@@ -142,8 +143,16 @@ internal class TerminalService : Service() {
 
     companion object {
         const val EXTRA_PROJECT_PATH = "dev.devlen.extra.PROJECT_PATH"
-
         private const val ACTION_STOP = "dev.devlen.action.STOP_TERMINAL"
+
+        fun requestStop(context: android.content.Context, projectDirectory: File) {
+            context.startService(
+                Intent(context, TerminalService::class.java)
+                    .setAction(ACTION_STOP)
+                    .putExtra(EXTRA_PROJECT_PATH, projectDirectory.canonicalPath),
+            )
+        }
+
         private const val NOTIFICATION_CHANNEL = "terminal-service"
         private const val NOTIFICATION_ID = 102
         private const val STOP_REQUEST_CODE = 1

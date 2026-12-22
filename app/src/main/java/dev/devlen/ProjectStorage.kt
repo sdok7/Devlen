@@ -1,25 +1,36 @@
 package dev.devlen
 
 import android.content.Context
+import android.util.Log
 import java.io.File
+import java.io.IOException
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
 
 internal data class Project(
     val name: String,
     val directory: File,
+    val isLegacy: Boolean = false,
 )
 
 internal object ProjectStorage {
     private val validName = Regex("[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}")
 
     fun list(context: Context): List<Project> {
-        val root = root(context)
-        if (!root.exists()) return emptyList()
-        return root.listFiles()
-            .orEmpty()
+        val root = ProfileStorage.projectsDirectory(context)
+        migrateLegacyProjects(context, root)
+        return (root.listFiles().orEmpty().map { it to false } +
+            legacyRoot(context).listFiles().orEmpty().map { it to true })
             .asSequence()
-            .filter { it.isDirectory }
-            .sortedBy { it.name.lowercase() }
-            .map { Project(it.name, it) }
+            .filter { (directory, _) ->
+                Files.isDirectory(directory.toPath()) &&
+                    !Files.isSymbolicLink(directory.toPath())
+            }
+            .sortedBy { (directory, _) -> directory.name.lowercase() }
+            .map { (directory, isLegacy) -> Project(directory.name, directory, isLegacy) }
             .toList()
     }
 
@@ -29,15 +40,76 @@ internal object ProjectStorage {
             "Use 1–40 letters, numbers, spaces, dots, underscores or hyphens. Start with a letter or number."
         }
 
-        val root = root(context)
-        check(root.exists() || root.mkdirs()) { "Could not create the projects folder." }
+        val root = ProfileStorage.projectsDirectory(context)
+        migrateLegacyProjects(context, root)
         val directory = File(root, normalizedName)
         check(directory.mkdir()) { "A project with that name already exists." }
         return Project(normalizedName, directory.canonicalFile)
     }
 
-    private fun root(context: Context): File =
+    fun delete(context: Context, project: Project, confirmation: String) {
+        require(confirmation == project.name) { "Project name does not match." }
+        val directory = project.directory.canonicalFile
+        require(isManagedProject(context, directory)) { "The selected project folder is invalid." }
+        require(!Files.isSymbolicLink(directory.toPath())) {
+            "The selected project folder is invalid."
+        }
+
+        Files.walkFileTree(directory.toPath(), object : SimpleFileVisitor<Path>() {
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                Files.delete(file)
+                return FileVisitResult.CONTINUE
+            }
+
+            override fun postVisitDirectory(dir: Path, error: IOException?): FileVisitResult {
+                if (error != null) throw error
+                Files.delete(dir)
+                return FileVisitResult.CONTINUE
+            }
+        })
+    }
+
+    fun isManagedProject(context: Context, directory: File): Boolean {
+        val canonical = directory.canonicalFile
+        return canonical.isDirectory &&
+            managedRoots(context).any { canonical.parentFile == it }
+    }
+
+    private fun migrateLegacyProjects(context: Context, destinationRoot: File) {
+        val legacyRoot = legacyRoot(context)
+        legacyRoot.listFiles()
+            .orEmpty()
+            .filter { Files.isDirectory(it.toPath()) && !Files.isSymbolicLink(it.toPath()) }
+            .forEach { legacyProject ->
+                val destination = availableMigrationTarget(destinationRoot, legacyProject.name)
+                try {
+                    Files.move(legacyProject.toPath(), destination.toPath())
+                } catch (error: IOException) {
+                    Log.w(TAG, "Leaving existing project at ${legacyProject.absolutePath}", error)
+                }
+            }
+    }
+
+    private fun availableMigrationTarget(root: File, originalName: String): File {
+        var target = File(root, originalName)
+        var suffix = 2
+        while (target.exists()) {
+            val label = " (imported $suffix)"
+            target = File(root, originalName.take(MAX_PROJECT_NAME_LENGTH - label.length) + label)
+            suffix++
+        }
+        return target
+    }
+
+    private fun managedRoots(context: Context): List<File> = listOf(
+        ProfileStorage.projectsDirectory(context),
+        legacyRoot(context),
+    )
+
+    private fun legacyRoot(context: Context): File =
         File(context.filesDir, PROJECTS_DIRECTORY).canonicalFile
 
     const val PROJECTS_DIRECTORY = "projects"
+    private const val MAX_PROJECT_NAME_LENGTH = 40
+    private const val TAG = "ProjectStorage"
 }

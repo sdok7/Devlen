@@ -65,6 +65,7 @@ private fun DevlenApp() {
 
     LaunchedEffect(Unit) {
         installedEnvironment = withContext(Dispatchers.IO) {
+            ProfileStorage.initialize(context)
             InstalledEnvironment.find(context)
         }
         supportedDevice = android.os.Build.SUPPORTED_ABIS.any {
