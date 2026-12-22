@@ -35,7 +35,11 @@ internal object ProjectStorage {
             .toList()
     }
 
-    fun create(context: Context, name: String): Project {
+    fun create(
+        context: Context,
+        name: String,
+        initializeAgentsFile: Boolean = true,
+    ): Project {
         val normalizedName = name.trim()
         require(validName.matches(normalizedName)) {
             "Use 1–40 letters, numbers, spaces, dots, underscores or hyphens. Start with a letter or number."
@@ -46,7 +50,7 @@ internal object ProjectStorage {
         val directory = File(root, normalizedName)
         check(directory.mkdir()) { "A project with that name already exists." }
         val project = Project(normalizedName, directory.canonicalFile)
-        ensureAgentsFile(context, project.directory)
+        if (initializeAgentsFile) ensureAgentsFile(context, project.directory)
         return project
     }
 

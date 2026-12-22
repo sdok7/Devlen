@@ -165,6 +165,7 @@ private fun ProjectsScreen(
     val context = LocalContext.current
     var projects by remember { mutableStateOf(emptyList<Project>()) }
     var newProjectName by remember { mutableStateOf("") }
+    var cloneFromGitHub by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     fun refreshProjects() {
@@ -183,56 +184,74 @@ private fun ProjectsScreen(
                 Text("‹  Home")
             }
             Text("Projects", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(20.dp))
-            OutlinedTextField(
-                value = newProjectName,
-                onValueChange = {
-                    newProjectName = it
-                    error = null
-                },
-                label = { Text("Project name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = {
-                    try {
-                        onOpenProject(ProjectStorage.create(context, newProjectName))
-                    } catch (failure: IllegalArgumentException) {
-                        error = failure.message
-                    } catch (failure: IllegalStateException) {
-                        error = failure.message
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp),
-            ) {
-                Text("Create project")
-            }
-            error?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, color = MaterialTheme.colorScheme.error)
-            }
-            Spacer(Modifier.height(24.dp))
-            Text("Your projects", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
-            if (projects.isEmpty()) {
-                Text("No projects yet.")
+            if (cloneFromGitHub) {
+                GitHubRepositoryPicker(
+                    initialProjectName = newProjectName,
+                    onCancel = { cloneFromGitHub = false },
+                    onProjectCreated = onOpenProject,
+                    modifier = Modifier.weight(1f),
+                )
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(projects, key = { it.directory.absolutePath }) { project ->
-                        Button(
-                            onClick = { onOpenProject(project) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(60.dp),
-                        ) {
-                            Text(
-                                project.name +
-                                    if (project.isLegacy) " (existing storage)" else "",
-                            )
+                Spacer(Modifier.height(20.dp))
+                OutlinedTextField(
+                    value = newProjectName,
+                    onValueChange = {
+                        newProjectName = it
+                        error = null
+                    },
+                    label = { Text("Project name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        try {
+                            onOpenProject(ProjectStorage.create(context, newProjectName))
+                        } catch (failure: IllegalArgumentException) {
+                            error = failure.message
+                        } catch (failure: IllegalStateException) {
+                            error = failure.message
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(60.dp),
+                ) {
+                    Text("Create empty project")
+                }
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = {
+                        cloneFromGitHub = true
+                        error = null
+                    },
+                ) {
+                    Text("Clone from GitHub")
+                }
+                error?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error)
+                }
+                Spacer(Modifier.height(16.dp))
+                Text("Your projects", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(8.dp))
+                if (projects.isEmpty()) {
+                    Text("No projects yet.")
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(projects, key = { it.directory.absolutePath }) { project ->
+                            Button(
+                                onClick = { onOpenProject(project) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(60.dp),
+                            ) {
+                                Text(
+                                    project.name +
+                                        if (project.isLegacy) " (existing storage)" else "",
+                                )
+                            }
                         }
                     }
                 }
@@ -246,6 +265,17 @@ private fun GitHubScreen(onHome: () -> Unit, homeLabel: String = "Home") {
     val context = LocalContext.current
     var canGoBack by remember { mutableStateOf(false) }
     var loadingProgress by remember { mutableStateOf(0) }
+    var account by remember { mutableStateOf<GitHubUser?>(null) }
+    var accountError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        try {
+            account = withContext(Dispatchers.IO) { GitHubTokenStore.readAccount(context) }
+        } catch (failure: IOException) {
+            accountError = failure.message ?: "Could not load the GitHub account."
+        }
+    }
+
     val webView = remember(context) {
         WebView(context).apply {
             CookieManager.getInstance().setAcceptCookie(true)
@@ -329,6 +359,18 @@ private fun GitHubScreen(onHome: () -> Unit, homeLabel: String = "Home") {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            GitHubAccountControl(
+                user = account,
+                onUserChanged = {
+                    account = it
+                    accountError = null
+                },
+            )
+            accountError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -453,7 +495,7 @@ internal fun ProjectWorkspace(project: Project, onHome: () -> Unit) {
                         CodeTab.AGENT -> CopilotAgentPane(project.directory)
                         CodeTab.TERMINAL -> TerminalPane(project.directory)
                         CodeTab.FILES -> ProjectFilesPane(project, Modifier.weight(1f))
-                        CodeTab.CHANGES -> ComingSoonScreen("Changes")
+                        CodeTab.CHANGES -> ProjectChangesPane(project, Modifier.weight(1f))
                         CodeTab.PREVIEW -> ProjectWebPreviewPane(
                             project,
                             local = true,
@@ -540,20 +582,6 @@ internal fun ProjectWorkspace(project: Project, onHome: () -> Unit) {
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun ComingSoonScreen(feature: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(feature, style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(12.dp))
-        Text("Coming soon")
     }
 }
 
