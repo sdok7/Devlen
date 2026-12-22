@@ -11,6 +11,7 @@ import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
+import dev.devlen.ProfileStorage
 import dev.devlen.bootstrap.InstalledEnvironment
 import java.io.File
 import java.nio.charset.StandardCharsets
@@ -19,19 +20,31 @@ internal class ProotTerminalClient(
     context: Context,
     private val environment: InstalledEnvironment,
     projectDirectory: File,
+    private val mode: TerminalSessionMode = TerminalSessionMode.TERMINAL,
 ) : TerminalSessionClient, TerminalViewClient {
     private val appContext = context.applicationContext
-    private val prootTmp = File(appContext.cacheDir, "proot-tmp").apply { mkdirs() }
+    private val prootTmp =
+        File(appContext.cacheDir, "proot-tmp-${mode.name.lowercase()}").apply { mkdirs() }
     private val projectDirectory = projectDirectory.canonicalFile
     var terminalView: TerminalView? = null
 
     fun createSession(): TerminalSession {
         val prootPath = environment.proot.absolutePath
+        val copilotHome = File(ProfileStorage.agentLoginsDirectory(appContext), "copilot")
+        if (mode != TerminalSessionMode.TERMINAL) {
+            check(copilotHome.isDirectory || copilotHome.mkdirs()) {
+                "Could not prepare Copilot login storage."
+            }
+            val copilotMount = File(environment.rootfs, "root/.copilot")
+            check(copilotMount.isDirectory || copilotMount.mkdirs()) {
+                "Could not prepare the Copilot configuration directory."
+            }
+        }
         val workspace = File(environment.rootfs, "workspace")
         check(workspace.isDirectory || workspace.mkdirs()) {
             "Could not prepare the Debian workspace."
         }
-        val args = arrayOf(
+        val args = mutableListOf(
             prootPath,
             "--kill-on-exit",
             "--link2symlink",
@@ -46,6 +59,11 @@ internal class ProotTerminalClient(
             "/sys",
             "-b",
             "${projectDirectory.absolutePath}:/workspace",
+        )
+        if (mode != TerminalSessionMode.TERMINAL) {
+            args += listOf("-b", "${copilotHome.absolutePath}:/root/.copilot")
+        }
+        args += listOf(
             "-w",
             "/workspace",
             "/usr/bin/env",
@@ -54,9 +72,20 @@ internal class ProotTerminalClient(
             "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             "TERM=xterm-256color",
             "LANG=C.UTF-8",
-            "/bin/bash",
-            "--login",
         )
+        when (mode) {
+            TerminalSessionMode.TERMINAL -> args += listOf("/bin/bash", "--login")
+            TerminalSessionMode.COPILOT_LOGIN -> args += listOf(
+                "COPILOT_HOME=/root/.copilot",
+                "/usr/local/bin/copilot",
+                "login",
+                "--device-code",
+            )
+            TerminalSessionMode.COPILOT -> args += listOf(
+                "COPILOT_HOME=/root/.copilot",
+                "/usr/local/bin/copilot",
+            )
+        }
         val env = arrayOf(
             "ANDROID_ROOT=/system",
             "ANDROID_DATA=/data",
@@ -70,7 +99,7 @@ internal class ProotTerminalClient(
         return TerminalSession(
             prootPath,
             appContext.filesDir.absolutePath,
-            args,
+            args.toTypedArray(),
             env,
             10_000,
             this,

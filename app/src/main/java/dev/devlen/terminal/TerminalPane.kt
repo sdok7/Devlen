@@ -35,24 +35,29 @@ private data class TerminalConnectionState(
 )
 
 @androidx.compose.runtime.Composable
-internal fun TerminalPane(projectDirectory: File) {
+internal fun TerminalPane(
+    projectDirectory: File,
+    mode: TerminalSessionMode = TerminalSessionMode.TERMINAL,
+    modifier: Modifier = Modifier.fillMaxSize(),
+) {
     val context = LocalContext.current
     val projectPath = remember(projectDirectory) { projectDirectory.canonicalPath }
-    var connection by remember(projectPath) { mutableStateOf(TerminalConnectionState()) }
-    var retryToken by remember(projectPath) { mutableStateOf(0) }
+    var connection by remember(projectPath, mode) { mutableStateOf(TerminalConnectionState()) }
+    var retryToken by remember(projectPath, mode) { mutableStateOf(0) }
 
-    DisposableEffect(context, projectPath, retryToken) {
+    DisposableEffect(context, projectPath, mode, retryToken) {
         val intent = Intent(context, TerminalService::class.java)
             .putExtra(TerminalService.EXTRA_PROJECT_PATH, projectPath)
+            .putExtra(TerminalService.EXTRA_SESSION_MODE, mode.name)
         var bound = false
         val serviceConnection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
                 val service = (binder as TerminalService.LocalBinder).getService()
                 connection = TerminalConnectionState(
                     service = service,
-                    session = service.currentSession(),
-                    client = service.currentClient(),
-                    error = service.sessionError,
+                    session = service.currentSession(mode),
+                    client = service.currentClient(mode),
+                    error = service.currentError(mode),
                 )
             }
 
@@ -85,7 +90,7 @@ internal fun TerminalPane(projectDirectory: File) {
             }
         }
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = modifier,
             factory = { viewContext ->
                 TerminalView(viewContext, null).apply {
                     setBackgroundColor(Color.BLACK)
@@ -103,7 +108,7 @@ internal fun TerminalPane(projectDirectory: File) {
             },
         )
     } else {
-        Surface(modifier = Modifier.fillMaxSize()) {
+        Surface(modifier = modifier) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()

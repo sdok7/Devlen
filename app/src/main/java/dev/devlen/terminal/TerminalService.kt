@@ -13,17 +13,23 @@ import dev.devlen.MainActivity
 import dev.devlen.ProjectStorage
 import dev.devlen.bootstrap.InstalledEnvironment
 import java.io.File
+import java.util.EnumMap
 
 internal class TerminalService : Service() {
+    private data class SessionState(
+        val client: ProotTerminalClient,
+        val session: com.termux.terminal.TerminalSession,
+    )
+
     inner class LocalBinder : Binder() {
         fun getService(): TerminalService = this@TerminalService
     }
 
     private val binder = LocalBinder()
-    private var client: ProotTerminalClient? = null
+    private val sessions = EnumMap<TerminalSessionMode, SessionState>(TerminalSessionMode::class.java)
+    private val sessionErrors = EnumMap<TerminalSessionMode, String>(TerminalSessionMode::class.java)
     private var sessionProjectPath: String? = null
-    var sessionError: String? = null
-        private set
+    private var activeMode = TerminalSessionMode.TERMINAL
 
     override fun onBind(intent: Intent?): IBinder = binder
 
@@ -33,7 +39,7 @@ internal class TerminalService : Service() {
             if (sessionProjectPath == null || requestedPath == null ||
                 requestedPath == sessionProjectPath
             ) {
-                stopSession()
+                stopSessions()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -43,44 +49,50 @@ internal class TerminalService : Service() {
         startForeground(NOTIFICATION_ID, createNotification())
         val requestedPath = intent?.getStringExtra(EXTRA_PROJECT_PATH)
         if (requestedPath == null) {
-            sessionError = "No project was selected for the terminal."
+            sessionErrors[TerminalSessionMode.TERMINAL] = "No project was selected."
             return START_NOT_STICKY
         }
+        val requestedMode = intent.getStringExtra(EXTRA_SESSION_MODE)
+            ?.let { value -> TerminalSessionMode.entries.firstOrNull { it.name == value } }
+            ?: TerminalSessionMode.TERMINAL
 
         try {
             val projectDirectory = validateProjectDirectory(requestedPath)
-            if (sessionProjectPath == projectDirectory.absolutePath &&
-                session?.isRunning == true
-            ) {
+            if (sessionProjectPath != projectDirectory.absolutePath) stopSessions()
+            sessionProjectPath = projectDirectory.absolutePath
+            activeMode = requestedMode
+            val existing = sessions[requestedMode]
+            if (existing?.session?.isRunning == true) {
+                updateNotification(projectDirectory.name)
                 return START_NOT_STICKY
             }
 
-            stopSession()
+            stopSession(requestedMode)
             val environment = InstalledEnvironment.find(this)
                 ?: throw IllegalStateException("Debian is not installed.")
-            val newClient = ProotTerminalClient(this, environment, projectDirectory)
-            client = newClient
-            sessionProjectPath = projectDirectory.absolutePath
-            sessionError = null
-            session = newClient.createSession()
+            val newClient = ProotTerminalClient(this, environment, projectDirectory, requestedMode)
+            val newSession = newClient.createSession()
+            sessions[requestedMode] = SessionState(newClient, newSession)
+            sessionErrors.remove(requestedMode)
             updateNotification(projectDirectory.name)
         } catch (error: Exception) {
-            stopSession()
-            sessionError = error.message ?: "Could not start the terminal."
-            updateNotification("Terminal unavailable")
+            stopSession(requestedMode)
+            sessionErrors[requestedMode] = error.message ?: "Could not start the session."
+            updateNotification("Session unavailable")
         }
 
         return START_NOT_STICKY
     }
 
-    private var session: com.termux.terminal.TerminalSession? = null
+    fun currentSession(mode: TerminalSessionMode): com.termux.terminal.TerminalSession? =
+        sessions[mode]?.session
 
-    fun currentSession(): com.termux.terminal.TerminalSession? = session
+    fun currentClient(mode: TerminalSessionMode): ProotTerminalClient? = sessions[mode]?.client
 
-    fun currentClient(): ProotTerminalClient? = client
+    fun currentError(mode: TerminalSessionMode): String? = sessionErrors[mode]
 
     override fun onDestroy() {
-        stopSession()
+        stopSessions()
         super.onDestroy()
     }
 
@@ -92,11 +104,16 @@ internal class TerminalService : Service() {
         return projectDirectory
     }
 
-    private fun stopSession() {
-        if ((session?.pid ?: -1) > 0) session?.finishIfRunning()
-        session = null
-        client?.terminalView = null
-        client = null
+    private fun stopSession(mode: TerminalSessionMode) {
+        sessions.remove(mode)?.let { state ->
+            if (state.session.isRunning) state.session.finishIfRunning()
+            state.client.terminalView = null
+        }
+        sessionErrors.remove(mode)
+    }
+
+    private fun stopSessions() {
+        TerminalSessionMode.entries.forEach(::stopSession)
         sessionProjectPath = null
     }
 
@@ -127,7 +144,13 @@ internal class TerminalService : Service() {
         )
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_manage)
-            .setContentTitle("Devlen terminal")
+            .setContentTitle(
+                if (activeMode == TerminalSessionMode.TERMINAL) {
+                    "Devlen terminal"
+                } else {
+                    "Devlen Copilot CLI"
+                },
+            )
             .setContentText(if (projectName == "Starting") "Starting terminal…" else projectName)
             .setContentIntent(openPendingIntent)
             .setOngoing(true)
@@ -143,6 +166,7 @@ internal class TerminalService : Service() {
 
     companion object {
         const val EXTRA_PROJECT_PATH = "dev.devlen.extra.PROJECT_PATH"
+        const val EXTRA_SESSION_MODE = "dev.devlen.extra.SESSION_MODE"
         private const val ACTION_STOP = "dev.devlen.action.STOP_TERMINAL"
 
         fun requestStop(context: android.content.Context, projectDirectory: File) {

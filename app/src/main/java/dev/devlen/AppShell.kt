@@ -50,6 +50,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import dev.devlen.terminal.TerminalPane
 import dev.devlen.terminal.TerminalService
+import dev.devlen.agents.CopilotAgentPane
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,7 +78,50 @@ internal fun HomeScreen(
         HomeRoute.HOME -> HomeMenu(onNavigate)
         HomeRoute.PROJECTS -> ProjectsScreen(onNavigate, onOpenProject)
         HomeRoute.GITHUB -> GitHubScreen { onNavigate(HomeRoute.HOME) }
-        HomeRoute.AGENTS -> ComingSoonScreen("Agents")
+        HomeRoute.AGENTS -> AgentsProjectsScreen(onNavigate, onOpenProject)
+    }
+}
+
+@Composable
+private fun AgentsProjectsScreen(
+    onNavigate: (HomeRoute) -> Unit,
+    onOpenProject: (Project) -> Unit,
+) {
+    val context = LocalContext.current
+    var projects by remember { mutableStateOf(emptyList<Project>()) }
+
+    LaunchedEffect(Unit) { projects = ProjectStorage.list(context) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+    ) {
+        TextButton(onClick = { onNavigate(HomeRoute.HOME) }) {
+            Text("‹  Home")
+        }
+        Text("Agents", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(12.dp))
+        Text("Choose a project to install or run GitHub Copilot CLI.")
+        Spacer(Modifier.height(20.dp))
+        if (projects.isEmpty()) {
+            Text("Create a project first.")
+            Spacer(Modifier.height(12.dp))
+            HomeButton("Projects") { onNavigate(HomeRoute.PROJECTS) }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(projects, key = { it.directory.absolutePath }) { project ->
+                    Button(
+                        onClick = { onOpenProject(project) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp),
+                    ) {
+                        Text(project.name)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -406,7 +450,7 @@ internal fun ProjectWorkspace(project: Project, onHome: () -> Unit) {
                         }
                     }
                     when (codeTab) {
-                        CodeTab.AGENT -> ComingSoonScreen("Agent")
+                        CodeTab.AGENT -> CopilotAgentPane(project.directory)
                         CodeTab.TERMINAL -> TerminalPane(project.directory)
                         CodeTab.FILES -> ComingSoonScreen("Files")
                         CodeTab.CHANGES -> ComingSoonScreen("Changes")

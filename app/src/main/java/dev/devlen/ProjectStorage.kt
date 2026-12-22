@@ -6,6 +6,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
@@ -44,7 +45,9 @@ internal object ProjectStorage {
         migrateLegacyProjects(context, root)
         val directory = File(root, normalizedName)
         check(directory.mkdir()) { "A project with that name already exists." }
-        return Project(normalizedName, directory.canonicalFile)
+        val project = Project(normalizedName, directory.canonicalFile)
+        ensureAgentsFile(context, project.directory)
+        return project
     }
 
     fun delete(context: Context, project: Project, confirmation: String) {
@@ -73,6 +76,17 @@ internal object ProjectStorage {
         val canonical = directory.canonicalFile
         return canonical.isDirectory &&
             managedRoots(context).any { canonical.parentFile == it }
+    }
+
+    fun ensureAgentsFile(context: Context, projectDirectory: File): Boolean {
+        val directory = projectDirectory.canonicalFile
+        require(isManagedProject(context, directory) &&
+            !Files.isSymbolicLink(projectDirectory.toPath())
+        ) { "The selected project folder is invalid." }
+
+        val agentsFile = File(directory, AGENTS_FILE_NAME)
+        if (Files.exists(agentsFile.toPath(), LinkOption.NOFOLLOW_LINKS)) return false
+        return agentsFile.createNewFile()
     }
 
     private fun migrateLegacyProjects(context: Context, destinationRoot: File) {
@@ -110,6 +124,7 @@ internal object ProjectStorage {
         File(context.filesDir, PROJECTS_DIRECTORY).canonicalFile
 
     const val PROJECTS_DIRECTORY = "projects"
+    const val AGENTS_FILE_NAME = "AGENTS.md"
     private const val MAX_PROJECT_NAME_LENGTH = 40
     private const val TAG = "ProjectStorage"
 }
