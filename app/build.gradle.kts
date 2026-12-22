@@ -9,6 +9,7 @@ val releaseKeystorePassword = providers.environmentVariable("DEVLEN_KEYSTORE_PAS
 val versionCodeValue = providers.gradleProperty("versionCode").orElse("1").get().toInt()
 
 android {
+    packaging { resources { excludes += "META-INF/versions/**/OSGI-INF/MANIFEST.MF" } }
     namespace = "dev.devlen"
     compileSdk = 35
 
