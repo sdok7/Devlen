@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseKeystorePath = providers.environmentVariable("DEVLEN_KEYSTORE_PATH").orNull
+val releaseKeystorePassword = providers.environmentVariable("DEVLEN_KEYSTORE_PASSWORD").orNull
+val versionCodeValue = providers.gradleProperty("versionCode").orElse("1").get().toInt()
+
 android {
     namespace = "dev.devlen"
     compileSdk = 35
@@ -13,8 +17,27 @@ android {
         minSdk = 26
         // Sideload prototype: Android blocks this execution model for target SDK 29+.
         targetSdk = 28
-        versionCode = 1
+        versionCode = versionCodeValue
         versionName = "1.0"
+    }
+
+    signingConfigs {
+        if (releaseKeystorePath != null && releaseKeystorePassword != null) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = releaseKeystorePassword
+                keyAlias = "devlen"
+                keyPassword = releaseKeystorePassword
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            if (releaseKeystorePath != null && releaseKeystorePassword != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     compileOptions {
