@@ -15,6 +15,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -34,7 +35,6 @@ import androidx.work.WorkManager
 import dev.devlen.bootstrap.BootstrapConfig
 import dev.devlen.bootstrap.DebianInstallWorker
 import dev.devlen.bootstrap.InstalledEnvironment
-import dev.devlen.terminal.ProotTerminalScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = darkColorScheme()) {
                 DevlenApp()
             }
         }
@@ -60,6 +60,8 @@ private fun DevlenApp() {
     val workInfo = workInfos.firstOrNull { !it.state.isFinished } ?: workInfos.lastOrNull()
     var installedEnvironment by remember { mutableStateOf<InstalledEnvironment?>(null) }
     var supportedDevice by remember { mutableStateOf(true) }
+    var homeRoute by remember { mutableStateOf(HomeRoute.HOME) }
+    var selectedProject by remember { mutableStateOf<Project?>(null) }
 
     LaunchedEffect(Unit) {
         installedEnvironment = withContext(Dispatchers.IO) {
@@ -80,7 +82,22 @@ private fun DevlenApp() {
 
     val environment = installedEnvironment
     if (environment != null) {
-        ProotTerminalScreen(environment)
+        val project = selectedProject
+        if (project == null) {
+            HomeScreen(
+                route = homeRoute,
+                onNavigate = { homeRoute = it },
+                onOpenProject = { selectedProject = it },
+            )
+        } else {
+            ProjectWorkspace(
+                project = project,
+                onHome = {
+                    selectedProject = null
+                    homeRoute = HomeRoute.PROJECTS
+                },
+            )
+        }
     } else {
         InstallScreen(
             supportedDevice = supportedDevice,

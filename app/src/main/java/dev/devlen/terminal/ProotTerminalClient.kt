@@ -18,13 +18,19 @@ import java.nio.charset.StandardCharsets
 internal class ProotTerminalClient(
     context: Context,
     private val environment: InstalledEnvironment,
+    projectDirectory: File,
 ) : TerminalSessionClient, TerminalViewClient {
     private val appContext = context.applicationContext
     private val prootTmp = File(appContext.cacheDir, "proot-tmp").apply { mkdirs() }
+    private val projectDirectory = projectDirectory.canonicalFile
     var terminalView: TerminalView? = null
 
     fun createSession(): TerminalSession {
         val prootPath = environment.proot.absolutePath
+        val workspace = File(environment.rootfs, "workspace")
+        check(workspace.isDirectory || workspace.mkdirs()) {
+            "Could not prepare the Debian workspace."
+        }
         val args = arrayOf(
             prootPath,
             "--kill-on-exit",
@@ -38,8 +44,10 @@ internal class ProotTerminalClient(
             "/proc",
             "-b",
             "/sys",
+            "-b",
+            "${projectDirectory.absolutePath}:/workspace",
             "-w",
-            "/root",
+            "/workspace",
             "/usr/bin/env",
             "-i",
             "HOME=/root",
@@ -168,4 +176,8 @@ internal class ProotTerminalClient(
         false
 
     override fun onEmulatorSet() = Unit
+
+    fun detachTerminalView(view: TerminalView) {
+        if (terminalView === view) terminalView = null
+    }
 }
