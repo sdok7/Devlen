@@ -1,9 +1,6 @@
 package dev.devlen
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -12,10 +9,6 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.GeneralSecurityException
 import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 import javax.net.ssl.HttpsURLConnection
 
 internal data class GitHubUser(
@@ -60,22 +53,13 @@ internal object GitHubTokenStore {
     private const val PREFERENCES = "github-account"
     private const val TOKEN_KEY = "encrypted-token"
     private const val ACCOUNT_KEY = "account"
-    private const val IV_LENGTH = 12
 
     fun readToken(context: Context): String? {
         val encoded = preferences(context).getString(TOKEN_KEY, null) ?: return null
         try {
-            val payload = Base64.decode(encoded, Base64.NO_WRAP)
-            if (payload.size <= IV_LENGTH) throw GeneralSecurityException("Invalid token data.")
-            val iv = payload.copyOfRange(0, IV_LENGTH)
-            val ciphertext = payload.copyOfRange(IV_LENGTH, payload.size)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key(create = false), GCMParameterSpec(128, iv))
-            return String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
-        } catch (failure: GeneralSecurityException) {
+            return AndroidKeyStoreCipher.decrypt(KEY_ALIAS, encoded)
+        } catch (failure: IOException) {
             throw IOException("Saved GitHub sign-in could not be decrypted. Sign in again.", failure)
-        } catch (failure: IllegalArgumentException) {
-            throw IOException("Saved GitHub sign-in is invalid. Sign in again.", failure)
         }
     }
 
@@ -96,24 +80,21 @@ internal object GitHubTokenStore {
     }
 
     fun save(context: Context, token: String, user: GitHubUser) {
-        try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, key(create = true))
-            val ciphertext = cipher.doFinal(token.toByteArray(StandardCharsets.UTF_8))
-            val payload = cipher.iv + ciphertext
-            val account = JSONObject()
-                .put("id", user.id)
-                .put("login", user.login)
-                .put("name", user.name)
-                .put("email", user.email)
-            val saved = preferences(context).edit()
-                .putString(TOKEN_KEY, Base64.encodeToString(payload, Base64.NO_WRAP))
-                .putString(ACCOUNT_KEY, account.toString())
-                .commit()
-            if (!saved) throw IOException("Could not save the encrypted GitHub sign-in.")
-        } catch (failure: GeneralSecurityException) {
+        val encryptedToken = try {
+            AndroidKeyStoreCipher.encrypt(KEY_ALIAS, token)
+        } catch (failure: IOException) {
             throw IOException("Could not encrypt the GitHub sign-in.", failure)
         }
+        val account = JSONObject()
+            .put("id", user.id)
+            .put("login", user.login)
+            .put("name", user.name)
+            .put("email", user.email)
+        val saved = preferences(context).edit()
+            .putString(TOKEN_KEY, encryptedToken)
+            .putString(ACCOUNT_KEY, account.toString())
+            .commit()
+        if (!saved) throw IOException("Could not save the encrypted GitHub sign-in.")
     }
 
     fun clear(context: Context) {
@@ -127,26 +108,6 @@ internal object GitHubTokenStore {
         } catch (failure: GeneralSecurityException) {
             throw IOException("Could not remove the GitHub encryption key.", failure)
         }
-    }
-
-    private fun key(create: Boolean): SecretKey {
-        val store = KeyStore.getInstance("AndroidKeyStore")
-        store.load(null)
-        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        if (!create) throw GeneralSecurityException("GitHub encryption key is missing.")
-
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setRandomizedEncryptionRequired(true)
-                .build(),
-        )
-        return generator.generateKey()
     }
 
     private fun preferences(context: Context) =

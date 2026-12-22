@@ -503,9 +503,8 @@ internal fun ProjectWorkspace(project: Project, onHome: () -> Unit) {
                         )
                     }
                 }
-                ProjectSection.DEPLOY -> ProjectWebPreviewPane(
+                ProjectSection.DEPLOY -> ProjectDeployPane(
                     project,
-                    local = false,
                     modifier = Modifier.weight(1f),
                 )
                 ProjectSection.GITHUB -> GitHubScreen(
