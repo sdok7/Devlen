@@ -132,7 +132,7 @@ internal fun TerminalPane(
             }
         }
         AndroidView(
-            modifier = modifier,
+            modifier = modifier.padding(20.dp),
             factory = { viewContext ->
                 TerminalView(viewContext, null).apply {
                     setBackgroundColor(Color.BLACK)
@@ -154,8 +154,8 @@ internal fun TerminalPane(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.Top,
             ) {
                 Text(
                     when {

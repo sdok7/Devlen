@@ -152,7 +152,7 @@ internal fun GitHubAccountControl(
                     } catch (failure: IOException) {
                         error = failure.message ?: "Could not open GitHub verification."
                     }
-                }) {
+                }, modifier = Modifier.weight(1f)) {
                     Text("Open GitHub")
                 }
                 TextButton(onClick = {
@@ -160,7 +160,7 @@ internal fun GitHubAccountControl(
                         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("GitHub device code", flow.userCode))
                     Toast.makeText(context, "Code copied", Toast.LENGTH_SHORT).show()
-                }) {
+                }, modifier = Modifier.weight(1f)) {
                     Text("Copy code")
                 }
                 TextButton(onClick = {
@@ -169,7 +169,7 @@ internal fun GitHubAccountControl(
                     deviceFlow = null
                     working = false
                     status = null
-                }) { Text("Cancel") }
+                }, modifier = Modifier.weight(1f)) { Text("Cancel") }
             }
             Spacer(Modifier.height(2.dp))
         }

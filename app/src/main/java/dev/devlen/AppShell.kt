@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import dev.devlen.DevlenButton as Button
+import dev.devlen.DevlenOutlinedButton as OutlinedButton
 import dev.devlen.DevlenTextButton as TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -95,7 +96,7 @@ private fun AgentsProjectsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(20.dp),
     ) {
         TextButton(onClick = { onNavigate(HomeRoute.HOME) }) {
             Text("‹  Home")
@@ -111,11 +112,11 @@ private fun AgentsProjectsScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(projects, key = { it.directory.absolutePath }) { project ->
-                    Button(
+                    OutlinedButton(
                         onClick = { onOpenProject(project) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(60.dp),
+                            .height(52.dp),
                     ) {
                         Text(project.name)
                     }
@@ -131,8 +132,7 @@ private fun HomeMenu(onNavigate: (HomeRoute) -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
+                .padding(20.dp),
         ) {
             Text("Devlen", style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.height(32.dp))
@@ -147,11 +147,11 @@ private fun HomeMenu(onNavigate: (HomeRoute) -> Unit) {
 
 @Composable
 private fun HomeButton(label: String, onClick: () -> Unit) {
-    Button(
+    OutlinedButton(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(68.dp),
+            .height(52.dp),
     ) {
         Text(label, style = MaterialTheme.typography.titleLarge)
     }
@@ -178,7 +178,7 @@ private fun ProjectsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(20.dp),
         ) {
             TextButton(onClick = { onNavigate(HomeRoute.HOME) }) {
                 Text("‹  Home")
@@ -216,7 +216,7 @@ private fun ProjectsScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(60.dp),
+                        .height(52.dp),
                 ) {
                     Text("Create empty project")
                 }
@@ -241,11 +241,11 @@ private fun ProjectsScreen(
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(projects, key = { it.directory.absolutePath }) { project ->
-                            Button(
+                            OutlinedButton(
                                 onClick = { onOpenProject(project) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(60.dp),
+                                    .height(52.dp),
                             ) {
                                 Text(
                                     project.name +
@@ -359,7 +359,7 @@ private fun GitHubScreen(onHome: () -> Unit, homeLabel: String = "Home") {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Column {
             GitHubAccountControl(
                 user = account,
                 onUserChanged = {
@@ -374,19 +374,24 @@ private fun GitHubScreen(onHome: () -> Unit, homeLabel: String = "Home") {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TextButton(onClick = onHome) { Text("‹  $homeLabel") }
-            Text("GitHub", style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = onHome, modifier = Modifier.weight(1f)) {
+                Text("‹  $homeLabel")
+            }
             Spacer(Modifier.weight(1f))
             TextButton(
                 onClick = { if (canGoBack) webView.goBack() },
                 enabled = canGoBack,
+                modifier = Modifier.weight(1f),
             ) {
                 Text("Back")
             }
-            TextButton(onClick = { webView.reload() }) { Text("Refresh") }
+            TextButton(
+                onClick = { webView.reload() },
+                modifier = Modifier.weight(1f),
+            ) { Text("Refresh") }
         }
         if (loadingProgress < 100) {
             LinearProgressIndicator(
@@ -424,18 +429,17 @@ internal fun ProjectWorkspace(project: Project, onHome: () -> Unit) {
                 Text(
                     project.name,
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(20.dp),
                 )
                 ProjectSection.entries.forEach { section ->
-                    Button(
+                    OutlinedButton(
                         onClick = {
                             projectSection = section
                             scope.launch { drawerState.close() }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .height(56.dp),
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
                     ) {
                         Text(section.label)
                     }
@@ -467,41 +471,42 @@ internal fun ProjectWorkspace(project: Project, onHome: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    .height(56.dp),
             ) {
                 IconButton(onClick = { scope.launch { drawerState.open() } }) {
                     Text("☰", style = MaterialTheme.typography.headlineSmall)
                 }
-                Text(
-                    project.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
+                ScrollableTabRow(
+                    selectedTabIndex = codeTab.ordinal,
+                    modifier = Modifier.weight(1f),
+                    edgePadding = 0.dp,
+                    containerColor = MaterialTheme.colorScheme.background,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ) {
+                    CodeTab.entries.forEach { tab ->
+                        Tab(
+                            selected = codeTab == tab,
+                            onClick = {
+                                codeTab = tab
+                                projectSection = ProjectSection.CODE
+                            },
+                            text = { Text(tab.label) },
+                        )
+                    }
+                }
             }
 
             when (projectSection) {
-                ProjectSection.CODE -> {
-                    ScrollableTabRow(selectedTabIndex = codeTab.ordinal) {
-                        CodeTab.entries.forEach { tab ->
-                            Tab(
-                                selected = codeTab == tab,
-                                onClick = { codeTab = tab },
-                                text = { Text(tab.label) },
-                            )
-                        }
-                    }
-                    when (codeTab) {
-                        CodeTab.AGENT -> CopilotAgentPane(project.directory)
-                        CodeTab.TERMINAL -> TerminalPane(project.directory)
-                        CodeTab.FILES -> ProjectFilesPane(project, Modifier.weight(1f))
-                        CodeTab.CHANGES -> ProjectChangesPane(project, Modifier.weight(1f))
-                        CodeTab.PREVIEW -> ProjectWebPreviewPane(
-                            project,
-                            local = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                ProjectSection.CODE -> when (codeTab) {
+                    CodeTab.AGENT -> CopilotAgentPane(project.directory)
+                    CodeTab.TERMINAL -> TerminalPane(project.directory)
+                    CodeTab.FILES -> ProjectFilesPane(project, Modifier.weight(1f))
+                    CodeTab.CHANGES -> ProjectChangesPane(project, Modifier.weight(1f))
+                    CodeTab.PREVIEW -> ProjectWebPreviewPane(
+                        project,
+                        local = true,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 ProjectSection.DEPLOY -> ProjectDeployPane(
                     project,

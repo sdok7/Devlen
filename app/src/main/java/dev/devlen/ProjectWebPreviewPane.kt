@@ -110,7 +110,7 @@ internal fun ProjectWebPreviewPane(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(20.dp),
     ) {
         Text(
             if (local) "Local preview" else "Deployed website",

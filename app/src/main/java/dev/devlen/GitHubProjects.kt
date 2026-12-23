@@ -90,9 +90,17 @@ internal fun GitHubRepositoryPicker(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onCancel, enabled = !cloning) { Text("‹  Projects") }
-            Text("Clone from GitHub", style = MaterialTheme.typography.titleLarge)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(
+                onClick = onCancel,
+                enabled = !cloning,
+                modifier = Modifier.weight(1f),
+            ) { Text("‹  Projects") }
+            Text(
+                "Clone from GitHub",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+            )
         }
         OutlinedTextField(
             value = projectName,
@@ -123,11 +131,16 @@ internal fun GitHubRepositoryPicker(
             )
         }
         if (user != null && !repositoriesLoading) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Choose a repository", style = MaterialTheme.typography.titleMedium)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Choose a repository",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 TextButton(
                     enabled = !cloning,
                     onClick = { reloadRepositories++ },
+                    modifier = Modifier.weight(1f),
                 ) { Text("Refresh") }
             }
             if (repositories.isEmpty()) {
@@ -256,7 +269,7 @@ internal fun ProjectChangesPane(project: Project, modifier: Modifier = Modifier)
     }
 
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         GitHubAccountControl(
@@ -266,7 +279,7 @@ internal fun ProjectChangesPane(project: Project, modifier: Modifier = Modifier)
                 error = null
             },
         )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(
                 enabled = user != null && !busy,
                 onClick = {
@@ -341,6 +354,7 @@ internal fun ProjectChangesPane(project: Project, modifier: Modifier = Modifier)
                     TextButton(
                         enabled = !busy,
                         onClick = { discardTarget = change },
+                        modifier = Modifier.weight(0.65f),
                     ) { Text("Revert") }
                 }
             }
@@ -356,7 +370,7 @@ internal fun ProjectChangesPane(project: Project, modifier: Modifier = Modifier)
                         "${entry.author} · ${entry.changedPaths.size} file(s)",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Row {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(
                             onClick = { selectedDiff = entry.shortId to entry.diff },
                         ) { Text("View diff") }

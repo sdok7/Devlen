@@ -156,13 +156,13 @@ internal fun ProjectDeployPane(project: Project, modifier: Modifier = Modifier) 
     }
 
     Column(
-        modifier = modifier.fillMaxSize().padding(12.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text("Deploy", style = MaterialTheme.typography.titleLarge)
             TextButton(
                 enabled = !running,
@@ -212,9 +212,9 @@ internal fun ProjectDeployPane(project: Project, modifier: Modifier = Modifier) 
             enabled = !running,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TextButton(
                 enabled = !loading && !running && selectedServerId != null &&
@@ -254,8 +254,8 @@ internal fun ProjectDeployPane(project: Project, modifier: Modifier = Modifier) 
                     onClick = { confirmingDeploy = true },
                 ) { Text("Deploy") }
             }
-            if (running) CircularProgressIndicator(modifier = Modifier.height(24.dp))
         }
+        if (running) CircularProgressIndicator(modifier = Modifier.height(24.dp))
 
         if (loading) Text("Loading deploy settings…")
         if (!loading && servers.isEmpty()) {
@@ -390,21 +390,24 @@ private fun SshServerManagerDialog(
                                 "${server.username}@${server.endpoint}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
-                            Row {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(
                                     enabled = !busy,
                                     onClick = {
                                         editingServer = server
                                         creatingServer = false
                                     },
+                                    modifier = Modifier.weight(1f),
                                 ) { Text("Edit") }
                                 TextButton(
                                     enabled = !busy,
                                     onClick = { forgetTarget = server },
+                                    modifier = Modifier.weight(1f),
                                 ) { Text("Forget key") }
                                 TextButton(
                                     enabled = !busy,
                                     onClick = { deleteTarget = server },
+                                    modifier = Modifier.weight(1f),
                                 ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                             }
                         }

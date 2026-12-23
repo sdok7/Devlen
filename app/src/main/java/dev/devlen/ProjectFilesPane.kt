@@ -70,9 +70,9 @@ internal fun ProjectFilesPane(project: Project, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(20.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(
                 enabled = directory != project.directory,
                 onClick = { directory = directory.parentFile ?: project.directory },
@@ -150,8 +150,11 @@ internal fun ProjectFilesPane(project: Project, modifier: Modifier = Modifier) {
                         TextButton(onClick = {
                             renameFile = entry.file
                             renameText = entry.file.name
-                        }) { Text("Rename") }
-                        TextButton(onClick = { pendingDelete = entry.file }) {
+                        }, modifier = Modifier.weight(0.65f)) { Text("Rename") }
+                        TextButton(
+                            onClick = { pendingDelete = entry.file },
+                            modifier = Modifier.weight(0.65f),
+                        ) {
                             Text("Delete", color = MaterialTheme.colorScheme.error)
                         }
                     }

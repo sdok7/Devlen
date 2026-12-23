@@ -1,6 +1,5 @@
 package dev.devlen.agents
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +10,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import dev.devlen.DevlenButton as Button
+import dev.devlen.DevlenOutlinedButton as OutlinedButton
 import dev.devlen.DevlenTextButton as TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -104,8 +104,7 @@ internal fun CopilotAgentPane(projectDirectory: File) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
+            .padding(20.dp),
     ) {
         Text("GitHub Copilot CLI", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
@@ -164,7 +163,7 @@ internal fun CopilotAgentPane(projectDirectory: File) {
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp),
+                    .height(52.dp),
             ) {
                 Text(if (state == WorkInfo.State.FAILED) "Retry install" else "Install Copilot CLI")
             }
@@ -172,11 +171,11 @@ internal fun CopilotAgentPane(projectDirectory: File) {
             Spacer(Modifier.height(24.dp))
             Text("Copilot login is stored separately from Git configuration.")
             Spacer(Modifier.height(16.dp))
-            Button(
+            OutlinedButton(
                 onClick = { activeSession = TerminalSessionMode.COPILOT_LOGIN },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp),
+                    .height(52.dp),
             ) {
                 Text("Log in to GitHub")
             }
@@ -185,7 +184,7 @@ internal fun CopilotAgentPane(projectDirectory: File) {
                 onClick = { activeSession = TerminalSessionMode.COPILOT },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp),
+                    .height(52.dp),
             ) {
                 Text("Start Copilot")
             }

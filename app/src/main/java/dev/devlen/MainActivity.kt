@@ -3,7 +3,6 @@ package dev.devlen
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,8 +41,8 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(14, 14, 17)
-        window.navigationBarColor = android.graphics.Color.rgb(14, 14, 17)
+        window.statusBarColor = android.graphics.Color.BLACK
+        window.navigationBarColor = android.graphics.Color.BLACK
         window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and
             (android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
                 android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
@@ -149,8 +148,7 @@ private fun InstallScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
+                .padding(20.dp),
         ) {
             Text("Devlen", style = MaterialTheme.typography.headlineLarge)
             Spacer(modifier = Modifier.height(12.dp))
@@ -177,7 +175,7 @@ private fun InstallScreen(
                     onClick = onInstall,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(64.dp),
+                        .height(52.dp),
                 ) {
                     Text(if (state == WorkInfo.State.FAILED) "Retry install" else "Install Debian")
                 }
